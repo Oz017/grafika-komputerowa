@@ -144,7 +144,7 @@ def render(time):
     glClear(GL_COLOR_BUFFER_BIT)
     random.seed(42)
     glColor3f(0.65, 0.25, 0.05)
-    draw_sierpinski_carpet_iterative(0.0, 0.0, 150.0, 90.0, 0)
+    draw_sierpinski_carpet_iterative(0.0, 0.0, 150.0, 90.0, 3)
 
     glFlush()
 
