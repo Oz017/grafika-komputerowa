@@ -16,6 +16,7 @@ from OpenGL.GLU import *
 rendering_program = None
 vertex_array_object = None
 vertex_buffer = None
+color_buffer = None
 
 P_matrix = None
 
@@ -25,23 +26,42 @@ def compile_shaders():
         #version 330 core
 
         layout(location = 0) in vec4 position;
+        layout(location = 1) in vec3 in_color;
 
         uniform mat4 M_matrix;
         uniform mat4 V_matrix;
         uniform mat4 P_matrix;
 
+        out vec4 vertex_color;
+
+        float rand(vec2 co) {
+            return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453);
+        }
+
         void main(void) {
-            gl_Position = P_matrix * V_matrix * M_matrix * position;
+            int row = gl_InstanceID / 10;
+            int col = gl_InstanceID % 10;
+            vec4 offset = vec4(float(col) - 4.5, float(row) - 4.5, 0.0, 0.0);
+
+            float dx = (rand(vec2(float(gl_VertexID), float(gl_InstanceID))) - 0.5) * 0.2;
+            float dy = (rand(vec2(float(gl_VertexID) + 100.0, float(gl_InstanceID))) - 0.5) * 0.2;
+            float dz = (rand(vec2(float(gl_VertexID) + 200.0, float(gl_InstanceID))) - 0.5) * 0.2;
+            vec4 deformed_position = position + vec4(dx, dy, dz, 0.0);
+
+            gl_Position = P_matrix * V_matrix * (M_matrix * deformed_position + offset);
+
+            vertex_color = vec4(in_color, 1.0);
         }
     """
 
     fragment_shader_source = """
         #version 330 core
 
+        in vec4 vertex_color;
         out vec4 color;
 
         void main(void) {
-            color = vec4(0.7, 0.7, 0.7, 1.0);
+            color = vertex_color;
         }
     """
 
@@ -83,6 +103,7 @@ def startup():
     global rendering_program
     global vertex_array_object
     global vertex_buffer
+    global color_buffer
 
     print("OpenGL {}, GLSL {}\n".format(
         glGetString(GL_VERSION).decode('UTF-8').split()[0],
@@ -147,6 +168,19 @@ def startup():
         -0.25, +0.25, -0.25,
     ], dtype='float32')
 
+    face_colors = [
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [1.0, 1.0, 0.0],
+        [1.0, 0.0, 1.0],
+        [0.0, 1.0, 1.0],
+    ]
+    vertex_colors = numpy.array(
+        [c for c in face_colors for _ in range(6)],
+        dtype='float32'
+    ).flatten()
+
     vertex_buffer = glGenBuffers(1)
     glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer)
     glBufferData(GL_ARRAY_BUFFER, vertex_positions, GL_STATIC_DRAW)
@@ -154,15 +188,24 @@ def startup():
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, ctypes.c_void_p(0))
     glEnableVertexAttribArray(0)
 
+    color_buffer = glGenBuffers(1)
+    glBindBuffer(GL_ARRAY_BUFFER, color_buffer)
+    glBufferData(GL_ARRAY_BUFFER, vertex_colors, GL_STATIC_DRAW)
+
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 0, ctypes.c_void_p(0))
+    glEnableVertexAttribArray(1)
+
 
 def shutdown():
     global rendering_program
     global vertex_array_object
     global vertex_buffer
+    global color_buffer
 
     glDeleteProgram(rendering_program)
     glDeleteVertexArrays(1, vertex_array_object)
     glDeleteBuffers(1, vertex_buffer)
+    glDeleteBuffers(1, color_buffer)
 
 
 def render(time):
@@ -172,7 +215,7 @@ def render(time):
     M_matrix = glm.rotate(glm.mat4(1.0), time, glm.vec3(1.0, 1.0, 0.0))
 
     V_matrix = glm.lookAt(
-        glm.vec3(0.0, 0.0, 1.0),
+        glm.vec3(0.0, 0.0, 10.0),
         glm.vec3(0.0, 0.0, 0.0),
         glm.vec3(0.0, 1.0, 0.0)
     )
@@ -186,7 +229,16 @@ def render(time):
     glUniformMatrix4fv(V_location, 1, GL_FALSE, glm.value_ptr(V_matrix))
     glUniformMatrix4fv(P_location, 1, GL_FALSE, glm.value_ptr(P_matrix))
 
-    glDrawArrays(GL_TRIANGLES, 0, 36)
+    # for i in range(10):
+    #     for j in range(10):
+    #         # Najpierw przesunięcie na pole siatki (odjęcie 4.5 centruje planszę wokół 0)
+    #         M_matrix = glm.translate(glm.mat4(1.0), glm.vec3(i - 4.5, j - 4.5, 0.0))
+    #         M_matrix = glm.rotate(M_matrix, time, glm.vec3(1.0, 1.0, 0.0))
+    #
+    #         glUniformMatrix4fv(M_location, 1, GL_FALSE, glm.value_ptr(M_matrix))
+    #         glDrawArrays(GL_TRIANGLES, 0, 36)
+
+    glDrawArraysInstanced(GL_TRIANGLES, 0, 36, 100)
 
 
 def update_viewport(window, width, height):
@@ -216,8 +268,6 @@ def main():
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE)
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3)
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3)
-    # Poniższą linijkę odkomentować w przypadku pracy w systemie macOS!
-    # glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE)
 
     window = glfwCreateWindow(400, 400, __file__, None, None)
     if not window:
