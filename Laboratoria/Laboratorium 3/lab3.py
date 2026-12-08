@@ -12,7 +12,7 @@ N = 30
 vertices = [[[0.0] * 3 for _ in range(N)] for _ in range(N)]
 colors = [[[0.0] * 3 for _ in range(N)] for _ in range(N)]
 render_mode = 4
-is_donut = True     # False = bajo jajo
+is_donut = True     # False =  jajo
 is_smooth = True
 animate = True
 
