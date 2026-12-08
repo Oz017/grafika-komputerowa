@@ -101,7 +101,7 @@ def generate_model():
             # Obsługa biegunów oraz odwrócenie normalnych na drugiej połówce jajka
             if length < 1e-6:
                 if abs(u - 0.5) < 1e-3:
-                    nx, ny, nz = 0.0, 1.0, 0.0   # Górny biegun (u = 0.5, y = 5)
+                    nx, ny, nz = 0.0, 1.0, 0.0   # Górny biegun  u = 0.5, y = 5)
                 else:
                     nx, ny, nz = 0.0, -1.0, 0.0  # Dolny biegun (u = 0 lub u = 1, y = -5)
             else:
